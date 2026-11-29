@@ -9,6 +9,10 @@ ForenSynth AI is a DFIR-focused log summarization engine that ingests **Chainsaw
 - Actual OpenAI usage & cost summary
 - Integrity metadata, timelines, and breakdowns
 
+## My role in the project
+
+I started ForenSynth AI to turn Windows event-log detections into reports an analyst can check against the evidence. I defined the workflow and requirements, including an evidence appendix and integrity metadata. I used AI to write the code, reviewed the results, and directed changes as the tool evolved.
+
 ---
 
 # Versions (tags)
