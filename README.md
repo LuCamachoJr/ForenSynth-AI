@@ -11,7 +11,9 @@ ForenSynth AI is a DFIR-focused log summarization engine that ingests **Chainsaw
 
 ## My role in the project
 
-I started ForenSynth AI to turn Windows event-log detections into reports an analyst can check against the evidence. I defined the workflow and requirements, including an evidence appendix and integrity metadata. I used AI to write the code, reviewed the results, and directed changes as the tool evolved.
+I started ForenSynth AI because I wanted to spend less time writing forensic reports from scratch. I designed a workflow that brings Windows event-log evidence into one place so AI can help correlate related findings and draft the full report. I required an evidence appendix and integrity metadata so I can trace findings back to the evidence. I review the draft for clarity and thoroughness and decide when it’s ready to submit.
+
+I used AI to write the code, reviewed the results, and directed changes as the tool evolved.
 
 ---
 
