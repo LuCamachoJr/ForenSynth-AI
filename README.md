@@ -94,6 +94,22 @@ SDK retries; failed calls do not produce unchecked findings. Successful response
 usage is accumulated, including rejected outputs. Unknown pricing is reported as
 unknown. Optional `--input-rate` and `--output-rate` are USD per million tokens.
 
+### AI executive summary (opt-in)
+
+For an AI-written handoff, add `--executive-draft` to an authorized `--ai cloud` run,
+or select **Draft an executive summary** in the desktop app. The second pass
+receives accepted findings and their IDs, not raw event records. It drafts
+observations, a preliminary assessment, and next verification steps, visibly
+citing finding IDs. Those IDs lead to detections and retained evidence in the
+full report. The generated `executive-summary.md` remains pending analyst review.
+
+Synthesis consumes at most one additional request inside the same request/token
+budget. If no suitable findings are available, the provider refuses, or citations
+do not validate, the tool retains its regular report without a draft and records
+a warning. Review authorization before enabling cloud: first-pass fields and
+quoted content in the findings can contain sensitive information. This verifies
+references, not whether prose is factually correct or ready to distribute.
+
 ## STIX and ATT&CK
 
 `--export-stix` writes Cyber-observable Objects, timestamped `observed-data`, and

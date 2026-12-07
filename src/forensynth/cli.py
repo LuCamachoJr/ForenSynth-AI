@@ -16,7 +16,7 @@ from pathlib import Path
 from . import __version__
 from .evidence import load_detections, normalize, select_detections, sha256, stable_id
 from .integrity import verify_run
-from .report import baseline_findings, html_report, markdown, write_csv
+from .report import baseline_findings, executive_markdown, html_report, markdown, write_csv
 from .stix_export import build_bundle
 from .validation import validate_document
 
@@ -66,6 +66,11 @@ def parser():
         help="AI-only limit; all high/critical matches retained",
     )
     p.add_argument(
+        "--executive-draft",
+        action="store_true",
+        help="Request an AI-written summary of accepted findings (cloud only)",
+    )
+    p.add_argument(
         "--ai",
         choices=["off", "cloud"],
         default="off",
@@ -109,6 +114,8 @@ def _artifact(path, kind, now, parent_ref=None):
 
 
 def run(args):
+    if args.executive_draft and args.ai != "cloud":
+        raise ValueError("--executive-draft requires explicit --ai cloud")
     if not args.input and not args.evtx_root:
         raise ValueError("Supply --input or --evtx-root")
     if args.limit_detections < 0:
@@ -251,6 +258,7 @@ def run(args):
 
         config = {
             "model": args.model,
+            "executive_draft": args.executive_draft,
             "max_input_tokens": args.max_input_tokens,
             "max_output_tokens": args.max_output_tokens,
             "max_total_tokens": args.max_total_tokens,
@@ -271,6 +279,8 @@ def run(args):
             warnings.append(f"Cloud synthesis unavailable: {exc}; deterministic report retained.")
             coverage["ai_skipped_detection_ids"] = [d["id"] for d in selected]
             doc["run"]["ai"] = {"mode": "cloud_failed", "usage": {}, "estimated_cost_usd": None}
+    if args.executive_draft and not selected:
+        warnings.append("Executive draft unavailable: no selected detections.")
     if args.export_stix:
         reviews = (
             json.loads(args.indicator_reviews.read_text(encoding="utf-8"))
@@ -289,6 +299,9 @@ def run(args):
         )
     validate_document(doc)
     evidence_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    draft = executive_markdown(doc)
+    if draft:
+        (output / "executive-summary.md").write_text(draft + "\n", encoding="utf-8")
     md = markdown(doc)
     (output / "report.md").write_text(md, encoding="utf-8")
     if args.html:

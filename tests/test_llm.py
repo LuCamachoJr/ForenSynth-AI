@@ -109,3 +109,106 @@ def test_prompt_truncation_disclosed(document):
     assert len(first["process"]["ScriptBlockText"]) == 2000
     assert "ScriptBlockText" in first["truncated_fields"]
     assert len(document["events"][0]["process"]["ScriptBlockText"]) == 3000
+
+
+def _draft_client(bad_refs=False):
+    client = fake_client()
+    first_pass = client.chat.completions.create.side_effect
+
+    def create(**kw):
+        body = json.loads(kw["messages"][1]["content"])
+        if "records" in body:
+            return first_pass(**kw)
+        assert set(body) == {"findings"}
+        assert all("events" not in f and "process" not in f for f in body["findings"])
+        ids = {f["origin"]: f["id"] for f in body["findings"]}
+        payload = {
+            "observations": {
+                "text": "Rules matched in the supplied set.",
+                "finding_refs": [ids["deterministic"]],
+            },
+            "assessment": {
+                "text": "Authorized activity remains possible.",
+                "finding_refs": ["invented" if bad_refs else ids["ai"]],
+            },
+            "next_verification": {
+                "text": "Review authorization context.",
+                "finding_refs": [ids["ai"]],
+            },
+        }
+        return SimpleNamespace(
+            usage=SimpleNamespace(prompt_tokens=40, completion_tokens=30),
+            choices=[
+                SimpleNamespace(
+                    finish_reason="stop",
+                    message=SimpleNamespace(refusal=None, content=json.dumps(payload)),
+                )
+            ],
+        )
+
+    client.chat.completions.create.side_effect = create
+    return client
+
+
+def test_executive_summary_preserves_findings_and_uses_remaining_budget(document):
+    client = _draft_client()
+    findings, processed, _, meta, _ = synthesize(
+        document, document["detections"], config(executive_draft=True), client
+    )
+    assert findings and processed
+    assert meta["executive_draft"]["assessment"]["finding_refs"][0] in {f["id"] for f in findings}
+    assert meta["requests_attempted"] == client.chat.completions.create.call_count
+    assert (
+        meta["usage"]["gpt-5-mini"]["output_tokens"] == (meta["requests_attempted"] - 1) * 50 + 30
+    )
+
+
+def test_bad_summary_references_are_rejected_without_losing_findings(document):
+    findings, _, _, meta, warnings = synthesize(
+        document, document["detections"], config(executive_draft=True), _draft_client(True)
+    )
+    assert findings and "executive_draft" not in meta
+    assert any("Executive draft rejected" in w for w in warnings)
+
+
+def test_no_extra_request_after_budget_exhaustion(document):
+    _, _, _, meta, warnings = synthesize(
+        document,
+        document["detections"],
+        config(executive_draft=True, max_requests=1),
+        _draft_client(),
+    )
+    assert meta["requests_attempted"] == 1 and "executive_draft" not in meta
+    assert any("Executive draft" in w for w in warnings)
+
+
+def test_cli_executive_draft_is_written_and_replays(tmp_path, input_path, monkeypatch):
+    import forensynth.llm as llm
+    from forensynth.cli import parser, run
+    from forensynth.provenance import verify_provenance
+
+    original = llm.synthesize
+    monkeypatch.setattr(llm, "synthesize", lambda d, s, c: original(d, s, c, _draft_client()))
+    args = parser().parse_args(
+        [
+            "--input",
+            str(input_path),
+            "--outdir",
+            str(tmp_path),
+            "--html",
+            "--ai",
+            "cloud",
+            "--executive-draft",
+        ]
+    )
+    output, _ = run(args)
+    assert "pending analyst review" in (output / "executive-summary.md").read_text()
+    assert "Finding IDs:" in (output / "report.md").read_text()
+    assert verify_provenance(output)["pending_interpretations"] > 0
+
+
+def test_executive_draft_needs_cloud_consent(tmp_path, input_path):
+    from forensynth.cli import main
+
+    assert main(["--input", str(input_path), "--outdir", str(tmp_path), "--executive-draft"]) == 2
+    assert list(tmp_path.iterdir()) == [input_path]
