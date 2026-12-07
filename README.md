@@ -9,6 +9,16 @@ ForenSynth AI is a DFIR-focused log summarization engine that ingests **Chainsaw
 - Actual OpenAI usage & cost summary
 - Integrity metadata, timelines, and breakdowns
 
+## Versions, workflow, and live demo
+
+This branch documents the **v2.3.4 historical workflow**. The **v2.4 beta** is separately available as a [draft pull request](https://github.com/LuCamachoJr/ForenSynth-AI/pull/10), not a promoted release. Use that branch's README and CLI when evaluating the beta.
+
+**Original lab workflow:** Windows lab simulator activity → Windows/Sysmon EVTX collection → Chainsaw hunt using Sigma rules → detection JSON → ForenSynth report → analyst review. The [DFIR Journey lab guide](https://lucamachojr.github.io/dfir-journey/posts/lab-setup-telemetry-guide/) documents the acquisition and hunt stages. ForenSynth is not the telemetry producer, and a Sigma match is a lead, not a diagnosis of compromise.
+
+- [Historical v2.3.4 lab report](https://lucamachojr.github.io/dfir-journey/forensynth/2025-11-02-polish-run/): an AI-assisted lab artifact, not a confirmed incident. Its narrative requires independent evidence review.
+- [v2.4 synthetic evidence report](https://lucamachojr.github.io/dfir-journey/forensynth/v2.4-demo/): a pre-generated HTML result from a synthetic Chainsaw-shaped fixture, with AI off. It demonstrates processing and evidence traceability, not native Windows capture or detection accuracy.
+- [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) hosts the generated HTML. Python/Chainsaw run locally or in a controlled build step, not on visitor requests. Publish only reviewed synthetic or approved sanitized artifacts; never publish private logs or put an API key in browser code.
+
 ## My role in the project
 
 I started ForenSynth AI because I wanted to spend less time writing forensic reports from scratch. I designed a workflow that brings Windows event-log evidence into one place so AI can help correlate related findings and draft the full report. I required an evidence appendix and integrity metadata so I can trace findings back to the evidence. I review the draft for clarity and thoroughness and decide when it’s ready to submit.
@@ -25,7 +35,7 @@ I used AI to write the code, reviewed the results, and directed changes as the t
 - **v2.2.0** — Dev-stream visuals (heatmap)
 - **v2.3.2** — Max Fidelity (deterministic two-pass)
 - **v2.3.3** — Visual Release (KPI cards + heatmap)
-- **v2.3.4** — **Polish: donuts + heatmap, sampling governor, CSV export, real cost calculations (current)**
+- **v2.3.4** — **Polish: donuts + heatmap, sampling governor, CSV export, real cost calculations (historical baseline)**
 
 ---
 
@@ -59,9 +69,9 @@ Create a virtual environment and install dependencies:
 
 ---
 
-# v2.3.4 Polish (current)
+# v2.3.4 Polish (historical baseline)
 
-`src/v2.3.4/forensynth_ai_v2_3_4_polish.py` is the newest iteration.
+`src/v2.3.4/forensynth_ai_v2_3_4_polish.py` is the latest historical iteration documented on this branch.
 
 ## What’s new in v2.3.4
 
@@ -210,7 +220,7 @@ View full CLI help:
 
 ForenSynth AI started as a “vibe-coded” idea coming out of a Windows Event Logs & Finding Evil lab (HTB-style) and evolved into a working DFIR assistant:
 
-- Uses Chainsaw + Sigma as the telemetry engine
+- Uses Chainsaw + Sigma to detect patterns in Windows/Sysmon telemetry
 - Uses an LLM to compress noisy detections into:
   - Executive report
   - Micro-cluster summaries
@@ -224,7 +234,7 @@ The project reflects a modern approach to DFIR where:
 
 - **Analyst** designs the workflow and interpretation
 - **AI** helps with pattern recognition and summarization
-- **Tools** like Chainsaw, Sysmon, and Sigma remain the primary telemetry sources
+- **Tools** retain distinct roles: Windows/Sysmon records events; Chainsaw and Sigma produce detection matches.
 
 ForenSynth AI is not a “push-button forensics solution.”  
 It is a **DFIR co-pilot**: it accelerates triage and reporting, but **the human analyst still makes the call.**
