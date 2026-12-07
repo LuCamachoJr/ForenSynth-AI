@@ -31,6 +31,19 @@ Outputs are placed in a unique run directory:
 Original evidence remains local. The hash manifest detects later changes; it is not
 an independently signed chain-of-custody system. Keep source files and backups.
 
+## Verify the evidence handoff
+
+`forensynth --verify-run RUN_DIRECTORY` checks file hashes against the local manifest.
+For a full provenance replay, use `forensynth --verify-provenance RUN_DIRECTORY`.
+It reparses the retained detection input, rebuilds events and deterministic findings,
+and checks that Markdown and any generated HTML agree with the evidence. A valid
+but incorrect evidence reference is not excused by a freshly generated manifest.
+
+For stronger input identity checking, append `--expected-source-sha256 DIGEST`
+from an independently recorded hash of the detection input. Do not get that digest
+from the same untrusted run directory. This does not authenticate Windows capture,
+rerun Chainsaw, validate AI conclusions, or replace analyst review.
+
 ## Desktop GUI (Windows / Linux)
 
 Run `forensynth-gui` after installing the package. On Linux, install `python3-tk`

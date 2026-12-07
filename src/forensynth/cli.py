@@ -29,6 +29,14 @@ def parser():
         "--evtx-root", type=Path, help="EVTX file or directory to hunt with Chainsaw"
     )
     source.add_argument("--verify-run", type=Path, help="Verify a completed run's SHA-256 manifest")
+    source.add_argument(
+        "--verify-provenance",
+        type=Path,
+        help="Replay a completed run from its preserved detection input",
+    )
+    p.add_argument(
+        "--expected-source-sha256", help="Independent detection-input hash for --verify-provenance"
+    )
     p.add_argument("--rules", type=Path, help="Sigma rules file/directory (EVTX mode)")
     p.add_argument("--mapping", type=Path, help="Chainsaw mapping file (EVTX mode)")
     p.add_argument("--chainsaw", default="chainsaw", help="Chainsaw executable")
@@ -296,6 +304,27 @@ def run(args):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if args.expected_source_sha256 is not None and not args.verify_provenance:
+            raise ValueError("--expected-source-sha256 requires --verify-provenance")
+        if args.verify_provenance:
+            from .provenance import verify_provenance
+
+            result = verify_provenance(args.verify_provenance, args.expected_source_sha256)
+            print(
+                f"Replayed {result['detections']} matches, {result['events']} unique events, "
+                f"and {result['deterministic_findings']} deterministic findings."
+            )
+            print(
+                f"{result['pending_interpretations']} AI interpretations remain unverified; "
+                "this does not validate native EVTX capture or analyst conclusions."
+            )
+            print(f"Source SHA-256: {result['source_sha256']}")
+            print(
+                "Independent source digest matched."
+                if result["externally_anchored"]
+                else "No independently supplied source digest; manifest is unsigned."
+            )
+            return 0
         if args.verify_run:
             count = verify_run(args.verify_run)
             print(f"SHA-256 matches for {count} files; manifest is unsigned.")
