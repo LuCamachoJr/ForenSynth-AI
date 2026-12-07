@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .evidence import load_detections, normalize, sha256, stable_id
 from .integrity import verify_run
-from .report import baseline_findings, html_report, markdown
+from .report import baseline_findings, executive_markdown, html_report, markdown
 from .validation import validate_document
 
 _REQUIRED = {"input.original", "detections.json", "evidence.json", "report.md"}
@@ -89,6 +89,12 @@ def verify_provenance(directory, expected_source_sha256=None):
                 "AI finding violates the pending-review or processed-evidence boundary"
             )
 
+    draft = executive_markdown(document)
+    draft_path = root / "executive-summary.md"
+    if bool(draft) != ("executive-summary.md" in manifest) or (not draft and draft_path.exists()):
+        raise ValueError("Executive draft and manifest disagree")
+    if draft and draft_path.read_text(encoding="utf-8") != draft + "\n":
+        raise ValueError("Executive draft does not reproduce from evidence")
     report = markdown(document)
     if (root / "report.md").read_text(encoding="utf-8") != report:
         raise ValueError("Markdown report does not reproduce from evidence")

@@ -30,6 +30,35 @@ def baseline_findings(detections):
     ]
 
 
+def executive_markdown(doc):
+    from .executive import SECTIONS, select_findings, validate_draft
+
+    draft = doc["run"]["ai"].get("executive_draft")
+    if draft is None:
+        return ""
+    ai_findings = [f for f in doc["findings"] if f["origin"] == "ai"]
+    eligible = select_findings(
+        doc, ai_findings, doc["run"]["coverage"]["ai_processed_detection_ids"]
+    )
+    validate_draft(draft, eligible)
+    lines = [
+        "## AI executive summary · pending analyst review",
+        "",
+        "Based on selected findings, not a full inventory or a verified incident conclusion.",
+        "",
+    ]
+    for key, heading in SECTIONS.items():
+        row = draft[key]
+        text = row["text"]
+        # Escape active Markdown syntax; keep generated paragraphs as text.
+        for char in ("\\", "<", ">", "[", "]", "*", "_", "`", "#", "!", "|", "~", "&", ":", "-"):
+            text = text.replace(char, "\\" + char)
+        lines.extend(
+            [f"### {heading}", "", text, "", "Finding IDs: " + ", ".join(row["finding_refs"]), ""]
+        )
+    return "\n".join(lines)
+
+
 def markdown(doc):
     coverage = doc["run"]["coverage"]
     timestamps = sorted(e["timestamp_utc"] for e in doc["events"] if e["timestamp_utc"])
@@ -55,6 +84,10 @@ def markdown(doc):
         "## Findings",
         "",
     ]
+    executive = executive_markdown(doc)
+    if executive:
+        i = lines.index("## Findings")
+        lines[i:i] = [executive, ""]
     for finding in doc["findings"]:
         lines.extend(
             [

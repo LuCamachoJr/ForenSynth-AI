@@ -34,6 +34,10 @@ def gui_arguments(values):
     for name in ("html", "export-evidence-csv", "export-stix", "authorized-test"):
         if values.get(name):
             arguments.append("--" + name)
+    if values.get("executive_draft"):
+        if not values.get("cloud"):
+            raise ValueError("The AI executive draft requires cloud synthesis")
+        arguments.append("--executive-draft")
     if values.get("cloud"):
         if not values.get("cloud_authorized"):
             raise ValueError("Confirm authorization to send selected evidence fields to OpenAI")
@@ -101,6 +105,7 @@ class Application:
             "export-stix": tk.BooleanVar(value=True),
             "authorized-test": tk.BooleanVar(value=False),
             "cloud": tk.BooleanVar(value=False),
+            "executive_draft": tk.BooleanVar(value=False),
             "cloud_authorized": tk.BooleanVar(value=False),
             "model": tk.StringVar(value="gpt-5-mini"),
             "limit": tk.StringVar(value="1000"),
@@ -179,6 +184,11 @@ class Application:
             ttk.Entry(ai, textvariable=self.vars[key], width=18 if index == 0 else 14).grid(
                 row=4, column=index, padx=6, pady=4, sticky="ew"
             )
+        ttk.Checkbutton(
+            ai,
+            text="Draft an executive summary from accepted findings (uses the same cloud budget)",
+            variable=self.vars["executive_draft"],
+        ).grid(row=5, column=0, columnspan=4, sticky="w")
         actions = ttk.Frame(frame)
         actions.pack(fill="x", pady=12)
         self.run_button = ttk.Button(actions, text="Create report", command=self.start)

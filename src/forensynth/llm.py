@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 
+from . import executive
 from .evidence import stable_id
 from .validation import schema, validate_ai_findings
 
@@ -164,6 +165,61 @@ def synthesize(doc, selected, config, client=None):
                 f"AI batch rejected ({type(exc).__name__}); evidence retained. No automatic retry."
             )
             skipped.extend(refs)
+    if config.get("executive_draft"):
+        supplied = executive.select_findings(doc, findings, processed)
+        user = json.dumps(executive.summary_input(supplied), ensure_ascii=False)
+        estimated = len(enc.encode(executive.SYSTEM + json.dumps(executive.SCHEMA) + user)) + 128
+        cost = estimated + config["max_output_tokens"]
+        if not {"ai", "deterministic"} <= {f["origin"] for f in supplied}:
+            warnings.append("Executive draft unavailable: insufficient accepted findings.")
+        elif (
+            estimated > config["max_input_tokens"]
+            or metadata["requests_attempted"] >= config["max_requests"]
+            or reservation + cost > config["max_total_tokens"]
+        ):
+            warnings.append("Executive draft skipped: shared request or token budget exhausted.")
+        else:
+            reservation += cost
+            metadata["requests_attempted"] += 1
+            metadata["prompt_hashes"].append(stable_id("prompt", executive.SYSTEM + user))
+            try:
+                response = client.chat.completions.create(
+                    model=config["model"],
+                    messages=[
+                        {"role": "system", "content": executive.SYSTEM},
+                        {"role": "user", "content": user},
+                    ],
+                    response_format={
+                        "type": "json_schema",
+                        "json_schema": {
+                            "name": "executive_draft",
+                            "strict": True,
+                            "schema": executive.SCHEMA,
+                        },
+                    },
+                    max_completion_tokens=config["max_output_tokens"],
+                    timeout=config["timeout"],
+                )
+                if response.usage is not None:
+                    total = metadata["usage"].setdefault(
+                        config["model"], {"input_tokens": 0, "output_tokens": 0}
+                    )
+                    total["input_tokens"] += response.usage.prompt_tokens
+                    total["output_tokens"] += response.usage.completion_tokens
+                else:
+                    warnings.append(
+                        "Executive draft provider usage unavailable; totals are incomplete."
+                    )
+                choice = response.choices[0]
+                if choice.finish_reason != "stop" or getattr(choice.message, "refusal", None):
+                    raise ValueError("AI response incomplete or refused")
+                metadata["executive_draft"] = executive.validate_draft(
+                    json.loads(choice.message.content or ""), supplied
+                )
+            except Exception as exc:
+                warnings.append(
+                    f"Executive draft rejected ({type(exc).__name__}); evidence retained."
+                )
     metadata["reserved_tokens"] = reservation
     metadata["findings_accepted"] = len(findings)
     if config.get("input_rate") is not None and config.get("output_rate") is not None:
